@@ -1,0 +1,1103 @@
+```react
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Activity,
+  ShieldCheck,
+  Mic,
+  Play,
+  Pause,
+  RotateCcw,
+  FileText,
+  AlertTriangle,
+  Check,
+  Copy,
+  Code2,
+  ArrowRight,
+  Stethoscope,
+  Sparkles,
+  Lock,
+  Layers,
+  Menu,
+  X,
+  ChevronRight,
+  Clock,
+  ClipboardCheck,
+  Database,
+  Terminal,
+  HeartPulse
+} from 'lucide-react';
+
+// ==========================================
+// DATI SIMULAZIONE CLINICA (100% ITALIANO)
+// ==========================================
+const SCENARIOS = [
+  {
+    id: 'endometriosi',
+    title: 'Dolore Pelvico & Endometriosi',
+    shortTitle: 'Endometriosi',
+    specialty: 'Ginecologia Ambulatoriale',
+    patientInfo: 'Elena R. · 29 anni · Nullipara',
+    durationSec: 42,
+    triageLevel: 'Priorità Media',
+    triageColor: 'bg-amber-50 text-amber-800 border-amber-200',
+    triageSummary: 'Sospetta endometriosi profonda. Raccomandata ecografia transvaginale di II livello e valutazione specialistica entro 30 giorni.',
+    transcript: [
+      {
+        time: '00:02',
+        speaker: 'Dott.ssa',
+        text: 'Buongiorno Elena, mi racconti pure cosa l’ha portata oggi in visita.',
+        triggerStep: 0
+      },
+      {
+        time: '00:07',
+        speaker: 'Paziente',
+        text: 'Dottoressa, da circa un anno i miei dolori mestruali sono diventati insopportabili. Prendo ibuprofene ma non basta più.',
+        triggerStep: 1
+      },
+      {
+        time: '00:14',
+        speaker: 'Dott.ssa',
+        text: 'Capisco. Il dolore si irradia anche alla zona lombare o è presente al di fuori del ciclo, ad esempio durante i rapporti?',
+        triggerStep: 2
+      },
+      {
+        time: '00:21',
+        speaker: 'Paziente',
+        text: 'Sì, spesso sento un dolore profondo anche durante i rapporti e un gonfiore addominale costante nei giorni prima delle mestruazioni.',
+        triggerStep: 3
+      },
+      {
+        time: '00:29',
+        speaker: 'Dott.ssa',
+        text: 'Ha notato disturbi intestinali o urinari ciclici? E in famiglia ci sono casi di endometriosi?',
+        triggerStep: 4
+      },
+      {
+        time: '00:36',
+        speaker: 'Paziente',
+        text: 'Mia sorella è stata operata due anni fa per endometriosi ovarica. Io ho spesso dolore alla defecazione durante il ciclo.',
+        triggerStep: 5
+      }
+    ],
+    icd10: [
+      { code: 'N80.9', label: 'Endometriosi, non specificata', confidence: 94, minStep: 3 },
+      { code: 'N94.4', label: 'Dismenorrea primaria / secondaria', confidence: 89, minStep: 1 },
+      { code: 'N94.1', label: 'Dispareunia profonda', confidence: 82, minStep: 3 }
+    ],
+    alerts: [
+      { title: 'Resistenza ai FANS', detail: 'Dismenorrea non responsiva a ibuprofene ad alto dosaggio.', severity: 'media', minStep: 1 },
+      { title: 'Familiarità Positiva', detail: 'Parente di I grado con endometriosi ovarica confermata.', severity: 'alta', minStep: 5 },
+      { title: 'Red Flag: Dischezia Ciclica', detail: 'Sospetto coinvolgimento del compartimento posteriore (setto rettovaginale).', severity: 'alta', minStep: 5 }
+    ],
+    soap: {
+      S: 'Paziente di 29 anni riferisce dismenorrea ingravescente da ~12 mesi non responsiva a FANS, dispareunia profonda, gonfiore premestruale e dischezia ciclica. Familiarità positiva (sorella affetta da endometriosi ovarica).',
+      O: 'Da completare con esame obiettivo pelvico bimanuale ed ecografia transvaginale (TVS) secondo protocollo IDEA per valutazione utero, annessi e compartimento posteriore.',
+      A: 'Quadro clinico altamente suggestivo per endometriosi pelvica/profonda (ICD-10: N80.9) con sintomatologia dolorosa severa.',
+      P: '1. Eseguire ecografia pelvica transvaginale di II livello. 2. Valutare terapia ormonale soppressiva (progestinico continuo es. dienogest). 3. Rivalutazione clinica a 3 mesi o invio a centro di riferimento endometriosi.'
+    }
+  },
+  {
+    id: 'gravidanza',
+    title: 'Monitoraggio Gravidanza (28ª sett.)',
+    shortTitle: 'Gravidanza 28ª sett.',
+    specialty: 'Ostetricia & Medicina Materno-Fetale',
+    patientInfo: 'Giulia M. · 32 anni · G1P0',
+    durationSec: 40,
+    triageLevel: 'Attenzione Clinica',
+    triageColor: 'bg-slate-900 text-white border-slate-900',
+    triageSummary: 'Sintomi prodromici da escludere per preeclampsia (cefalea + edema acuto). Controllo PA immediato e striscia reattiva urine.',
+    transcript: [
+      {
+        time: '00:02',
+        speaker: 'Dott.ssa',
+        text: 'Ciao Giulia, siamo alla ventottesima settimana. Come ti senti in questi ultimi giorni?',
+        triggerStep: 0
+      },
+      {
+        time: '00:08',
+        speaker: 'Paziente',
+        text: 'Bene in generale, però da ieri ho un mal di testa leggero ma costante che non passa bevendo acqua o riposando.',
+        triggerStep: 1
+      },
+      {
+        time: '00:15',
+        speaker: 'Dott.ssa',
+        text: 'Hai notato gonfiore improvviso alle mani o al viso? E i movimenti del bambino sono regolari?',
+        triggerStep: 2
+      },
+      {
+        time: '00:22',
+        speaker: 'Paziente',
+        text: 'Il bimbo si muove molto come sempre. Però stamattina non riuscivo a togliere la fede perché le dita erano molto gonfie.',
+        triggerStep: 3
+      },
+      {
+        time: '00:30',
+        speaker: 'Dott.ssa',
+        text: 'Nessun disturbo visivo, tipo lucine o vista annebbiata? Nessun dolore sotto la costola destra?',
+        triggerStep: 4
+      },
+      {
+        time: '00:36',
+        speaker: 'Paziente',
+        text: 'No, nessun dolore allo stomaco e vedo bene. Misuro la pressione adesso?',
+        triggerStep: 5
+      }
+    ],
+    icd10: [
+      { code: 'Z34.0', label: 'Supervisione prima gravidanza normale', confidence: 91, minStep: 0 },
+      { code: 'O12.0', label: 'Edema gestazionale', confidence: 86, minStep: 3 },
+      { code: 'O14.9', label: 'Rule-out: Preeclampsia, non specificata', confidence: 74, minStep: 3 }
+    ],
+    alerts: [
+      { title: 'Cefalea Persistente (III Trimestre)', detail: 'Sintomo sentinella che richiede esclusione ipertensione gestazionale.', severity: 'alta', minStep: 1 },
+      { title: 'Edema Acuto alle Mani', detail: 'Insalto rapido di edema periferico: eseguire stick urinario per proteinuria.', severity: 'alta', minStep: 3 },
+      { title: 'Movimenti Fetali Conservati', detail: 'Dato rassicurante riferito dalla paziente (MAF presenti).', severity: 'bassa', minStep: 3 }
+    ],
+    soap: {
+      S: 'Paziente alla 28ª settimana di gestazione (G1P0). Riferisce cefalea lieve-moderata persistente da ~24 ore e comparsa acuta di edema alle mani. Nega fosfeni, scotomi o dolore epigastrico. Movimenti attivi fetali (MAF) regolari.',
+      O: 'Da registrare immediatamente: PA a riposo (doppia misurazione a distanza di 15 min), frequenza cardiaca materna, peso corporeo, stick urinario per proteinuria e BCF/CTG se indicato.',
+      A: 'Gravidanza alla 28ª settimana con cefalea persistente ed edema acuto: necessario escludere preeclampsia / ipertensione gestazionale.',
+      P: '1. Misurazione PA immediata e ripetizione. 2. Esami ematochimici urgenti (emocromo, piastrine, transaminasi, creatinina, rapporto sFlt-1/PlGF se indicati). 3. Educazione sui segnali di allarme per accesso in PS ostetrico.'
+    }
+  },
+  {
+    id: 'pcos',
+    title: 'Sindrome dell\'Ovaio Policistico (PCOS)',
+    shortTitle: 'PCOS / Endocrino',
+    specialty: 'Endocrinologia Ginecologica',
+    patientInfo: 'Chiara B. · 24 anni · Oligomenorrea',
+    durationSec: 38,
+    triageLevel: 'Routine Programmabile',
+    triageColor: 'bg-slate-100 text-slate-700 border-slate-200',
+    triageSummary: 'Sospetta PCOS secondo i criteri di Rotterdam. Consigliato pannello ormonale completo e screening metabolico (HOMA index).',
+    transcript: [
+      {
+        time: '00:02',
+        speaker: 'Dott.ssa',
+        text: 'Buongiorno Chiara. Mi ha scritto che i suoi cicli sono molto irregolari nell’ultimo anno, corretto?',
+        triggerStep: 0
+      },
+      {
+        time: '00:09',
+        speaker: 'Paziente',
+        text: 'Sì, mi saltano spesso uno o due mesi. E ho anche notato più acne sul mento e sulla mandibola rispetto al passato.',
+        triggerStep: 1
+      },
+      {
+        time: '00:17',
+        speaker: 'Dott.ssa',
+        text: 'Ha avuto variazioni di peso o maggiore stanchezza dopo i pasti? Come vanno i livelli di stress?',
+        triggerStep: 2
+      },
+      {
+        time: '00:24',
+        speaker: 'Paziente',
+        text: 'Ho preso circa quattro chili senza cambiare dieta e mi sento sempre stanca nel pomeriggio. Ho anche un po’ di peluria in più.',
+        triggerStep: 3
+      },
+      {
+        time: '00:32',
+        speaker: 'Dott.ssa',
+        text: 'Perfetto, controlleremo il profilo ormonale e la curva glicemica per confermare l’eventuale sindrome dell’ovaio policistico.',
+        triggerStep: 4
+      }
+    ],
+    icd10: [
+      { code: 'E28.2', label: 'Sindrome dell’ovaio policistico (PCOS)', confidence: 93, minStep: 3 },
+      { code: 'N91.5', label: 'Oligomenorrea, non specificata', confidence: 90, minStep: 1 },
+      { code: 'L70.0', label: 'Acne volgare (iperandrogenismo clinico)', confidence: 78, minStep: 1 }
+    ],
+    alerts: [
+      { title: 'Criteri di Rotterdam (2 su 3)', detail: 'Oligo-anovulazione ed iperandrogenismo clinico (acne/irsutismo) presenti.', severity: 'media', minStep: 3 },
+      { title: 'Screening Metabolico Indicato', detail: 'Sospetta insulino-resistenza associata ad incremento ponderale.', severity: 'media', minStep: 3 }
+    ],
+    soap: {
+      S: 'Paziente di 24 anni riferisce oligomenorrea (cicli ogni 45-60 giorni), acne mandibolare persistente, lieve irsutismo, incremento ponderale (+4 kg) e astenia post-prandiale.',
+      O: 'Da valutare: BMI, circonferenza vita, punteggio Ferriman-Gallwey per irsutismo ed ecografia pelvica (conta follicolare antrale e volume ovarico).',
+      A: 'Quadro clinico compatibile con Sindrome dell’Ovaio Policistico (ICD-10: E28.2) con possibile componente di insulino-resistenza.',
+      P: '1. Dosaggio ormonale (FSH, LH, Testosterone totale/libero, DHEA-S, TSH, Prolattina, 17-OH progesterone). 2. Profilo metabolico (glicemia, insulina basale, indice HOMA, profilo lipidico). 3. Stile di vita e valutazione integrazione con mio-inositolo.'
+    }
+  }
+];
+
+const API_CODE_SNIPPET = `// app/api/minerva/stream/route.ts (Next.js App Router)
+import { MinervaClient } from '@minerva-ai/sdk';
+
+const minerva = new MinervaClient({
+  apiKey: process.env.MINERVA_API_KEY,
+  region: 'eu-west-1', // Data residency GDPR (UE)
+});
+
+export async function POST(req: Request) {
+  const { clinicianId, audioStream } = await req.json();
+
+  // Inizializza l'agente clinico per Salute della Donna
+  const session = await minerva.streams.create({
+    specialty: 'ginecologia_ostetricia',
+    language: 'it-IT',
+    protocols: ['ESHRE-2026', 'SIGO', 'ICD10-IT'],
+    outputs: ['transcript', 'triage_alerts', 'soap_note'],
+    clinicianId,
+  });
+
+  return Response.json({
+    sessionId: session.id,
+    wssEndpoint: session.websocketUrl,
+    status: 'listening'
+  });
+}`;
+
+// ==========================================
+// COMPONENTE PRINCIPALE APP
+// ==========================================
+export default function App() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeScenarioIdx, setActiveScenarioIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentStep, setCurrentStep] = useState(5); // Inizia con uno stato ricco visibile subito
+  const [elapsedSec, setElapsedSec] = useState(42);
+  const [copiedNote, setCopiedNote] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [demoSubmitted, setDemoSubmitted] = useState(false);
+  const [activeSoapTab, setActiveSoapTab] = useState('soap'); // 'soap' | 'icd' | 'alerts'
+
+  const timerRef = useRef(null);
+  const consoleRef = useRef(null);
+  const scenario = SCENARIOS[activeScenarioIdx];
+
+  // Gestione cambio scenario
+  const handleSelectScenario = (idx) => {
+    setIsPlaying(false);
+    setActiveScenarioIdx(idx);
+    const nextScenario = SCENARIOS[idx];
+    setCurrentStep(nextScenario.transcript.length - 1);
+    setElapsedSec(nextScenario.durationSec);
+  };
+
+  // Avvia / Pausa simulazione
+  const handleTogglePlay = () => {
+    if (isPlaying) {
+      setIsPlaying(false);
+    } else {
+      if (currentStep >= scenario.transcript.length - 1) {
+        setCurrentStep(0);
+        setElapsedSec(2);
+      }
+      setIsPlaying(true);
+    }
+  };
+
+  const handleReset = () => {
+    setIsPlaying(false);
+    setCurrentStep(0);
+    setElapsedSec(0);
+  };
+
+  // Effect per avanzamento simulazione live
+  useEffect(() => {
+    if (!isPlaying) {
+      if (timerRef.current) clearInterval(timerRef.current);
+      return;
+    }
+
+    timerRef.current = setInterval(() => {
+      setElapsedSec((prev) => {
+        const next = prev + 2;
+        if (next >= scenario.durationSec) {
+          return scenario.durationSec;
+        }
+        return next;
+      });
+
+      setCurrentStep((prev) => {
+        if (prev < scenario.transcript.length - 1) {
+          return prev + 1;
+        } else {
+          setIsPlaying(false);
+          return prev;
+        }
+      });
+    }, 1800);
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [isPlaying, scenario]);
+
+  // Formatta secondi in MM:SS
+  const formatTime = (sec) => {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = (sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
+  // Copia nota SOAP
+  const handleCopySoap = () => {
+    const text = `NOTA CLINICA SOAP - ${scenario.title}\nPaziente: ${scenario.patientInfo}\n\nS (Soggettivo): ${scenario.soap.S}\n\nO (Oggettivo): ${scenario.soap.O}\n\nA (Valutazione): ${scenario.soap.A}\n\nP (Piano): ${scenario.soap.P}`;
+    try {
+      navigator.clipboard.writeText(text);
+    } catch (e) {
+      // Fallback silenzioso
+    }
+    setCopiedNote(true);
+    setTimeout(() => setCopiedNote(false), 2200);
+  };
+
+  // Copia snippet codice
+  const handleCopyCode = () => {
+    try {
+      navigator.clipboard.writeText(API_CODE_SNIPPET);
+    } catch (e) {
+      // Fallback silenzioso
+    }
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2200);
+  };
+
+  const scrollToSection = (id) => {
+    setMobileMenuOpen(false);
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const visibleTranscript = scenario.transcript.slice(0, currentStep + 1);
+  const visibleIcd = scenario.icd10.filter((item) => currentStep >= item.minStep);
+  const visibleAlerts = scenario.alerts.filter((item) => currentStep >= item.minStep);
+
+  return (
+    <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-slate-900 selection:text-white">
+      {/* Animazione onde sonore personalizzata */}
+      <style>{`
+        @keyframes soundWave {
+          0%, 100% { height: 22%; }
+          50% { height: 95%; }
+        }
+        .wave-bar {
+          animation: soundWave 1.1s ease-in-out infinite;
+        }
+        .wave-paused {
+          animation: none;
+          height: 24% !important;
+          transition: height 0.3s ease;
+        }
+      `}</style>
+
+      {/* ==========================================
+          1. NAVIGATION BAR
+      ========================================== */}
+      <header className="sticky top-0 z-40 w-full bg-white/85 backdrop-blur-md border-b border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          {/* Logo */}
+          <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <div className="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center shadow-sm">
+              <svg viewBox="0 0 24 24" className="w-4 h-4 text-white" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M4 18V6l8 7 8-7v12" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-lg font-semibold tracking-tight text-slate-900">Minerva</span>
+              <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">AI</span>
+            </div>
+          </div>
+
+          {/* Link Desktop */}
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+            <button onClick={() => scrollToSection('console')} className="hover:text-slate-900 transition-colors">
+              Piattaforma
+            </button>
+            <button onClick={() => scrollToSection('capabilities')} className="hover:text-slate-900 transition-colors">
+              Salute della Donna
+            </button>
+            <button onClick={() => scrollToSection('developers')} className="hover:text-slate-900 transition-colors">
+              API & Sviluppatori
+            </button>
+            <button onClick={() => scrollToSection('footer')} className="hover:text-slate-900 transition-colors">
+              Sicurezza GDPR
+            </button>
+          </nav>
+
+          {/* Azioni Desktop */}
+          <div className="hidden md:flex items-center gap-3">
+            <button
+              onClick={() => setDemoModalOpen(true)}
+              className="text-sm font-medium text-slate-600 hover:text-slate-900 px-3 py-2 transition-colors"
+            >
+              Accedi
+            </button>
+            <button
+              onClick={() => setDemoModalOpen(true)}
+              className="text-sm font-medium bg-slate-900 text-white px-4 py-2 rounded-lg hover:bg-slate-800 transition-all shadow-sm flex items-center gap-1.5"
+            >
+              Richiedi Demo
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Menu Mobile */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+            aria-label="Apri menu"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+
+        {/* Dropdown Mobile */}
+        {mobileMenuOpen && (
+          <div className="md:hidden bg-white border-b border-slate-200 px-4 py-4 space-y-3">
+            <button onClick={() => scrollToSection('console')} className="block w-full text-left py-2 text-sm font-medium text-slate-700">
+              Piattaforma
+            </button>
+            <button onClick={() => scrollToSection('capabilities')} className="block w-full text-left py-2 text-sm font-medium text-slate-700">
+              Salute della Donna
+            </button>
+            <button onClick={() => scrollToSection('developers')} className="block w-full text-left py-2 text-sm font-medium text-slate-700">
+              API & Sviluppatori
+            </button>
+            <button onClick={() => scrollToSection('footer')} className="block w-full text-left py-2 text-sm font-medium text-slate-700">
+              Sicurezza GDPR
+            </button>
+            <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
+              <button
+                onClick={() => { setMobileMenuOpen(false); setDemoModalOpen(true); }}
+                className="w-full py-2.5 text-sm font-medium text-slate-700 border border-slate-200 rounded-lg"
+              >
+                Accedi
+              </button>
+              <button
+                onClick={() => { setMobileMenuOpen(false); setDemoModalOpen(true); }}
+                className="w-full py-2.5 text-sm font-medium bg-slate-900 text-white rounded-lg"
+              >
+                Richiedi Demo
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* ==========================================
+          2. HERO SECTION
+      ========================================== */}
+      <section className="relative pt-16 pb-14 sm:pt-24 sm:pb-20 overflow-hidden bg-white">
+        {/* Sottile griglia di sfondo clinica */}
+        <div
+          className="absolute inset-0 opacity-[0.35] pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
+            backgroundSize: '28px 28px'
+          }}
+        />
+        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          {/* Badge */}
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-medium mb-8 shadow-xs">
+            <span className="w-2 h-2 rounded-full bg-slate-900 animate-pulse" />
+            <span>Nuovo · Agenti Clinici per la Salute della Donna</span>
+          </div>
+
+          {/* Headline */}
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-slate-900 leading-[1.1] mb-6">
+            L’infrastruttura AI per<br className="hidden sm:block" /> la salute femminile.
+          </h1>
+
+          {/* Subheadline */}
+          <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-600 leading-relaxed mb-10">
+            Minerva AI supporta ginecologi, ostetriche e medici in tempo reale con trascrizione clinica, triage sintomatico e codifica automatica conforme agli standard sanitari europei.
+          </p>
+
+          {/* CTA Buttons */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+            <button
+              onClick={() => scrollToSection('console')}
+              className="w-full sm:w-auto px-6 py-3 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-all shadow-sm flex items-center justify-center gap-2"
+            >
+              Prova la Demo Live
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => scrollToSection('developers')}
+              className="w-full sm:w-auto px-6 py-3 rounded-lg bg-white text-slate-700 text-sm font-medium border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all flex items-center justify-center gap-2"
+            >
+              <Code2 className="w-4 h-4 text-slate-500" />
+              Esplora le API
+            </button>
+          </div>
+
+          {/* Metriche fidate */}
+          <div className="mt-14 pt-8 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-6 max-w-3xl mx-auto text-left sm:text-center">
+            <div>
+              <p className="text-2xl font-semibold text-slate-900 tracking-tight">-68%</p>
+              <p className="text-xs text-slate-500 mt-0.5">Tempo di refertazione SOAP</p>
+            </div>
+            <div>
+              <p className="text-2xl font-semibold text-slate-900 tracking-tight">98,4%</p>
+              <p className="text-xs text-slate-500 mt-0.5">Accuratezza lessico medico IT</p>
+            </div>
+            <div>
+              <p className="text-2xl font-semibold text-slate-900 tracking-tight">&lt;250ms</p>
+              <p className="text-xs text-slate-500 mt-0.5">Latenza streaming audio</p>
+            </div>
+            <div>
+              <p className="text-2xl font-semibold text-slate-900 tracking-tight">EU-Only</p>
+              <p className="text-xs text-slate-500 mt-0.5">Data residency GDPR & AI Act</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ==========================================
+          3. INTERACTIVE LIVE CLINICAL CONSOLE
+      ========================================== */}
+      <section id="console" ref={consoleRef} className="py-12 sm:py-16 bg-slate-50 border-y border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Section header */}
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                Console Clinica Interattiva
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
+                Assistenza in tempo reale durante la visita
+              </h2>
+            </div>
+
+            {/* Scenario Selector Tabs */}
+            <div className="flex flex-wrap gap-2">
+              {SCENARIOS.map((sc, idx) => (
+                <button
+                  key={sc.id}
+                  onClick={() => handleSelectScenario(idx)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-all border ${
+                    activeScenarioIdx === idx
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {sc.shortTitle}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Finestra Console Stile Corti.ai */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            {/* Top Status & Control Bar */}
+            <div className="px-4 sm:px-6 py-3.5 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {/* Stato + Info Paziente */}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-xs font-medium text-slate-700">
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      isPlaying
+                        ? 'bg-emerald-500 animate-pulse'
+                        : currentStep >= scenario.transcript.length - 1
+                        ? 'bg-slate-900'
+                        : 'bg-amber-400'
+                    }`}
+                  />
+                  {isPlaying
+                    ? 'In ascolto...'
+                    : currentStep >= scenario.transcript.length - 1
+                    ? 'Simulazione completata'
+                    : 'In pausa'}
+                </div>
+                <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500">
+                  <Clock className="w-3.5 h-3.5" />
+                  {formatTime(elapsedSec)}
+                </div>
+                <span className="hidden sm:inline text-slate-300">|</span>
+                <span className="text-xs font-medium text-slate-700">
+                  {scenario.patientInfo}
+                </span>
+              </div>
+
+              {/* Waveform Visualizer + Controlli Audio */}
+              <div className="flex items-center gap-3">
+                {/* Mini Waveform */}
+                <div className="hidden lg:flex items-center gap-1 h-5 px-2.5 bg-white border border-slate-200 rounded-md">
+                  {[0.1, 0.4, 0.2, 0.6, 0.3, 0.8, 0.5, 0.15, 0.45, 0.7].map((delay, i) => (
+                    <div
+                      key={i}
+                      style={{ animationDelay: `${delay}s` }}
+                      className={`w-0.5 rounded-full bg-slate-800 ${isPlaying ? 'wave-bar' : 'wave-paused'}`}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  onClick={handleTogglePlay}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors"
+                >
+                  {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  {isPlaying ? 'Pausa' : currentStep >= scenario.transcript.length - 1 ? 'Riproduci di nuovo' : 'Avvia Simulazione Audio'}
+                </button>
+                <button
+                  onClick={handleReset}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-slate-600 border border-slate-200 text-xs font-medium hover:bg-slate-50 transition-colors"
+                  title="Resetta simulazione"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Resetta</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Split-Screen Content */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 min-h-[480px]">
+              {/* LEFT PANEL: Trascrizione Live */}
+              <div className="lg:col-span-5 flex flex-col bg-white">
+                <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <Mic className="w-3.5 h-3.5 text-slate-700" />
+                    Trascrizione Live
+                  </div>
+                  <span className="text-[11px] font-medium text-slate-400">it-IT · Diarizzazione attiva</span>
+                </div>
+
+                <div className="p-5 space-y-4 overflow-y-auto max-h-[460px] flex-1">
+                  {visibleTranscript.map((line, index) => (
+                    <div
+                      key={index}
+                      className={`p-3.5 rounded-xl border transition-all ${
+                        line.speaker === 'Dott.ssa'
+                          ? 'bg-slate-50/80 border-slate-200/80'
+                          : 'bg-white border-slate-200 shadow-2xs'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span
+                          className={`text-xs font-semibold ${
+                            line.speaker === 'Dott.ssa' ? 'text-slate-900' : 'text-slate-600'
+                          }`}
+                        >
+                          {line.speaker}
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-400">{line.time}</span>
+                      </div>
+                      <p className="text-sm text-slate-700 leading-relaxed">{line.text}</p>
+                    </div>
+                  ))}
+
+                  {isPlaying && (
+                    <div className="flex items-center gap-2 text-xs text-slate-400 pl-1 pt-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style={{ animationDelay: '0.15s' }} />
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style={{ animationDelay: '0.3s' }} />
+                      <span className="ml-1">Analisi vocale in corso...</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* RIGHT PANEL: Supporto Decisionale & Note SOAP */}
+              <div className="lg:col-span-7 flex flex-col bg-slate-50/50">
+                {/* Header con Tab */}
+                <div className="px-5 py-3 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <Sparkles className="w-3.5 h-3.5 text-slate-700" />
+                    Supporto Decisionale & Note SOAP
+                  </div>
+                  <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg">
+                    <button
+                      onClick={() => setActiveSoapTab('soap')}
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                        activeSoapTab === 'soap' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Nota SOAP
+                    </button>
+                    <button
+                      onClick={() => setActiveSoapTab('icd')}
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                        activeSoapTab === 'icd' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      ICD-10 ({visibleIcd.length})
+                    </button>
+                    <button
+                      onClick={() => setActiveSoapTab('alerts')}
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                        activeSoapTab === 'alerts' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Triage ({visibleAlerts.length})
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-5 space-y-4 overflow-y-auto max-h-[460px] flex-1">
+                  {/* Card Allerta Triage sempre visibile in cima */}
+                  <div className="bg-white rounded-xl border border-slate-200 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <span className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 text-slate-600" />
+                        Allerte & Triage Clinico
+                      </span>
+                      <span className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${scenario.triageColor}`}>
+                        {scenario.triageLevel}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">{scenario.triageSummary}</p>
+                  </div>
+
+                  {/* Contenuto dinamico Tab */}
+                  {activeSoapTab === 'soap' && (
+                    <div className="bg-white rounded-xl border border-slate-200 p-5">
+                      <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                        <div>
+                          <h3 className="text-sm font-semibold text-slate-900">Nota Clinica SOAP</h3>
+                          <p className="text-[11px] text-slate-500">Generata automaticamente secondo linee guida SIGO / ESHRE</p>
+                        </div>
+                        <button
+                          onClick={handleCopySoap}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium transition-colors"
+                        >
+                          {copiedNote ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedNote ? 'Nota copiata' : 'Copia Nota'}
+                        </button>
+                      </div>
+
+                      <div className="space-y-3.5 text-xs sm:text-sm">
+                        <div>
+                          <span className="inline-block font-semibold text-slate-900 mb-0.5">S · Soggettivo</span>
+                          <p className="text-slate-600 leading-relaxed">{scenario.soap.S}</p>
+                        </div>
+                        <div>
+                          <span className="inline-block font-semibold text-slate-900 mb-0.5">O · Oggettivo</span>
+                          <p className="text-slate-600 leading-relaxed">{scenario.soap.O}</p>
+                        </div>
+                        <div>
+                          <span className="inline-block font-semibold text-slate-900 mb-0.5">A · Valutazione (Assessment)</span>
+                          <p className="text-slate-600 leading-relaxed">{scenario.soap.A}</p>
+                        </div>
+                        <div>
+                          <span className="inline-block font-semibold text-slate-900 mb-0.5">P · Piano Terapeutico</span>
+                          <p className="text-slate-600 leading-relaxed">{scenario.soap.P}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeSoapTab === 'icd' && (
+                    <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+                      <h3 className="text-sm font-semibold text-slate-900 mb-2">Ipotesi Diagnostiche & Codici ICD-10</h3>
+                      {visibleIcd.length === 0 ? (
+                        <p className="text-xs text-slate-400">Avvia la simulazione per rilevare i codici diagnostici...</p>
+                      ) : (
+                        visibleIcd.map((item) => (
+                          <div key={item.code} className="p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+                            <div className="flex items-center justify-between mb-1">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-mono font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-900">
+                                  {item.code}
+                                </span>
+                                <span className="text-xs sm:text-sm font-medium text-slate-800">{item.label}</span>
+                              </div>
+                              <span className="text-xs font-mono font-medium text-slate-500">{item.confidence}%</span>
+                            </div>
+                            <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-2">
+                              <div
+                                className="h-full bg-slate-800 rounded-full transition-all duration-500"
+                                style={{ width: `${item.confidence}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {activeSoapTab === 'alerts' && (
+                    <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+                      <h3 className="text-sm font-semibold text-slate-900 mb-2">Segnalazioni Cliniche Rilevate</h3>
+                      {visibleAlerts.length === 0 ? (
+                        <p className="text-xs text-slate-400">Nessuna allerta rilevata al momento...</p>
+                      ) : (
+                        visibleAlerts.map((alert, i) => (
+                          <div key={i} className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/70 flex items-start gap-3">
+                            <div
+                              className={`mt-0.5 w-2 h-2 rounded-full shrink-0 ${
+                                alert.severity === 'alta'
+                                  ? 'bg-slate-900'
+                                  : alert.severity === 'media'
+                                  ? 'bg-amber-500'
+                                  : 'bg-emerald-500'
+                              }`}
+                            />
+                            <div>
+                              <p className="text-xs font-semibold text-slate-900">{alert.title}</p>
+                              <p className="text-xs text-slate-600 mt-0.5">{alert.detail}</p>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ==========================================
+          4. FEATURES / CAPABILITIES GRID
+      ========================================== */}
+      <section id="capabilities" className="py-16 sm:py-24 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-12">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+              Specializzazione Clinica
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-slate-900">
+              Progettato attorno al lavoro di ginecologi e ostetriche
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Card 1 */}
+            <div className="p-7 rounded-2xl bg-slate-50/70 border border-slate-200 hover:border-slate-300 transition-all">
+              <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center mb-5 shadow-2xs">
+                <Activity className="w-5 h-5 text-slate-800" />
+              </div>
+              <h3 className="text-lg font-semibold text-slate-900 mb-2.5">
+                Ascolto Ambientale in Tempo Reale
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Trascrizione medica specializzata in ginecologia e ostetricia, addestrata per riconoscere terminologia specialistica italiana, farmaci e anamnesi familiare.
+              </p>
+            </div>
+
+            {/* Card 2 */}
+            <div className="p-7 rounded-2xl bg-slate-50/70 border border-slate-200 hover:border-slate-300 transition-all">
+              <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center mb-5 shadow-2xs">
+                <Stethoscope className="w-5 h-5 text-slate-800" />
+              </div>
+              <h3 className="text-lg font-semibold text-slate-900 mb-2.5">
+                Triage e Supporto Diagnostico
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Suggerimenti basati su linee guida cliniche internazionali (ESHRE, SIGO) per individuare tempestivamente red flag in gravidanza, endometriosi e patologie endocrine.
+              </p>
+            </div>
+
+            {/* Card 3 */}
+            <div className="p-7 rounded-2xl bg-slate-50/70 border border-slate-200 hover:border-slate-300 transition-all">
+              <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center mb-5 shadow-2xs">
+                <Database className="w-5 h-5 text-slate-800" />
+              </div>
+              <h3 className="text-lg font-semibold text-slate-900 mb-2.5">
+                Integrazione EHR & FHIR
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Connettori nativi per cartelle cliniche elettroniche italiane ed europee tramite standard HL7 FHIR R4, con sincronizzazione sicura e audit trail completo.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ==========================================
+          5. ARCHITECTURE & DEVELOPER PREVIEW
+      ========================================== */}
+      <section id="developers" className="py-16 sm:py-24 bg-slate-50 border-t border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            {/* Testo Sinistra */}
+            <div className="lg:col-span-5">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                <Terminal className="w-3.5 h-3.5" />
+                API & Next.js SDK
+              </div>
+              <h2 className="text-3xl font-semibold tracking-tight text-slate-900 mb-4">
+                Integra Minerva AI nella tua applicazione in pochi minuti
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-6">
+                Costruito per team di sviluppo moderni. Utilizza il nostro SDK TypeScript per avviare stream audio WebSocket, ricevere note strutturate in JSON e integrarle nella tua cartella clinica digitale.
+              </p>
+              <ul className="space-y-3 text-sm text-slate-700">
+                <li className="flex items-center gap-2.5">
+                  <ShieldCheck className="w-4 h-4 text-slate-900 shrink-0" />
+                  <span>Elaborazione esclusiva in data center europei (EU-West)</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Lock className="w-4 h-4 text-slate-900 shrink-0" />
+                  <span>Zero data retention sui file audio grezzi post-trascrizione</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Layers className="w-4 h-4 text-slate-900 shrink-0" />
+                  <span>Webhook in tempo reale per codifica ICD-10 e alert di triage</span>
+                </li>
+              </ul>
+            </div>
+
+            {/* Code Box Destra */}
+            <div className="lg:col-span-7">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-4 py-3 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                    <span className="ml-2 text-xs font-mono text-slate-500">app/api/minerva/stream/route.ts</span>
+                  </div>
+                  <button
+                    onClick={handleCopyCode}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white border border-slate-200 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
+                  >
+                    {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedCode ? 'Copiato' : 'Copia'}
+                  </button>
+                </div>
+                <pre className="p-5 overflow-x-auto text-xs sm:text-[13px] font-mono leading-relaxed text-slate-800 bg-slate-50/40">
+                  <code>{API_CODE_SNIPPET}</code>
+                </pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ==========================================
+          6. FOOTER
+      ========================================== */}
+      <footer id="footer" className="bg-white border-t border-slate-200 py-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row justify-between gap-8 pb-8 border-b border-slate-100">
+            <div className="max-w-sm">
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-7 h-7 rounded-md bg-slate-900 flex items-center justify-center">
+                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <path d="M4 18V6l8 7 8-7v12" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </div>
+                <span className="text-base font-semibold text-slate-900">Minerva AI</span>
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                L’infrastruttura di intelligenza artificiale clinica progettata in Italia per supportare i professionisti della salute femminile in sicurezza.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-8 text-xs text-slate-600">
+              <div className="space-y-2">
+                <p className="font-semibold text-slate-900">Piattaforma</p>
+                <p className="hover:text-slate-900 cursor-pointer" onClick={() => scrollToSection('console')}>Demo Live</p>
+                <p className="hover:text-slate-900 cursor-pointer" onClick={() => scrollToSection('capabilities')}>Salute della Donna</p>
+                <p className="hover:text-slate-900 cursor-pointer" onClick={() => scrollToSection('developers')}>API & SDK</p>
+              </div>
+              <div className="space-y-2">
+                <p className="font-semibold text-slate-900">Conformità</p>
+                <p className="hover:text-slate-900 cursor-pointer">Informativa Privacy</p>
+                <p className="hover:text-slate-900 cursor-pointer">Sicurezza Dati</p>
+                <p className="hover:text-slate-900 cursor-pointer">Termini di Servizio</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p className="text-xs text-slate-500">
+              © 2026 Minerva AI S.r.l. — Torino, Italia
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700">
+                <ShieldCheck className="w-3 h-3" /> GDPR Ready
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700">
+                <Lock className="w-3 h-3" /> ISO 27001
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700">
+                <HeartPulse className="w-3 h-3" /> AI Act Compliant
+              </span>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      {/* ==========================================
+          MODALE RICHIESTA DEMO / ACCESSO
+      ========================================== */}
+      {demoModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 relative">
+            <button
+              onClick={() => { setDemoModalOpen(false); setDemoSubmitted(false); }}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            {demoSubmitted ? (
+              <div className="text-center py-6">
+                <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4">
+                  <ClipboardCheck className="w-6 h-6 text-slate-900" />
+                </div>
+                <h3 className="text-lg font-semibold text-slate-900 mb-2">Richiesta ricevuta</h3>
+                <p className="text-sm text-slate-600 mb-6">
+                  Il nostro team clinico di Torino ti contatterà entro 24 ore lavorative per configurare la demo dedicata.
+                </p>
+                <button
+                  onClick={() => { setDemoModalOpen(false); setDemoSubmitted(false); }}
+                  className="px-5 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-medium"
+                >
+                  Chiudi
+                </button>
+              </div>
+            ) : (
+              <>
+                <h3 className="text-lg font-semibold text-slate-900 mb-1">Richiedi una demo di Minerva AI</h3>
+                <p className="text-xs text-slate-500 mb-5">
+                  Scopri come integrare il nostro agente clinico nel tuo studio ginecologico o ospedale.
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setDemoSubmitted(true);
+                  }}
+                  className="space-y-3.5"
+                >
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Nome e Cognome</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Dott.ssa Sofia Conti"
+                      className="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Email professionale</label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="s.conti@clinicasantanna.it"
+                      className="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Struttura Sanitaria</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ospedale / Studio privato"
+                      className="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 mt-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-colors"
+                  >
+                    Prenota Demo Gratuita
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+```
